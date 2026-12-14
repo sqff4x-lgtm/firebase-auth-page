@@ -202,6 +202,7 @@
       onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js"; [1, 2.1]
     import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js";
+    import { getMessaging, getToken } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-messaging.js";
 
     const config = {
       apiKey: "AIzaSyA7Z8zQZEsuu9iV6Tn_1GvxF_S7HZ3I5yI",
@@ -216,9 +217,31 @@
     const app = initializeApp(config);
     const auth = getAuth(app);
     const db = getDatabase(app);
-    
+    const messaging = getMessaging(app);
+   
     const googleProvider = new GoogleAuthProvider();
     const githubProvider = new GithubAuthProvider();
+
+    async function requestPushPermission(userId) {
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission === "granted") {
+      const token = await getToken(messaging, {
+        vapidKey: "BO1o-r5SW1mv3LGBBG3J7DByGWjjZeU7hyKonVAPnMPp3y3IRNu0VH08eCkJg_WA1Tn7ksQzEXMzyfSHmLjOJL4"
+      });
+      if (token) {
+        console.log("Получен FCM-токен:", token);
+        // Записываем токен в профиль пользователя в ветку "users"
+        await set(ref(db, `users/${userId}/fcmToken`), token);
+      }
+    } else {
+      console.warn("Пользователь заблокировал уведомления.");
+    }
+  } catch (error) {
+    console.error("Ошибка настройки уведомлений:", error);
+  }
+}
+
 
     // 1. Отслеживание состояния авторизации (Исправлен split у null-email)
     onAuthStateChanged(auth, (user) => {
@@ -231,6 +254,7 @@
         authInputs.style.display = 'none';
         logoutBtn.style.display = 'block';
         cardTitle.textContent = `Привет, ${user.displayName || userEmailPart}!`;
+        requestPushPermission(user.uid);
       } else {
         authInputs.style.display = 'block';
         logoutBtn.style.display = 'none';
